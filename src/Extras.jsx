@@ -8,17 +8,29 @@ export const readChatName = () => { try { return localStorage.getItem(NAME_KEY) 
 const saveChatName = (n) => { try { localStorage.setItem(NAME_KEY, n); } catch { /* noop */ } };
 
 /* ---------------- 실시간 접속자 ---------------- */
+// 브라우저마다 고정된 ID (다시 연결되거나 탭을 여러 개 열어도 같은 브라우저는 한 명)
+const PRESENCE_KEY = "mc_presence_id";
+const browserId = () => {
+  try {
+    let v = localStorage.getItem(PRESENCE_KEY);
+    if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(PRESENCE_KEY, v); }
+    return v;
+  } catch { return Math.random().toString(36).slice(2, 9); }
+};
+
 export function usePresence(myName, canEdit) {
   const [people, setPeople] = useState([]);
   useEffect(() => {
     if (!supabase) return;
-    const id = Math.random().toString(36).slice(2, 9);
+    const id = browserId();
     const ch = supabase.channel("mc-presence", { config: { presence: { key: id } } });
     ch.on("presence", { event: "sync" }, () => {
       const state = ch.presenceState();
-      const list = Object.values(state).flat().map((p) => ({
-        name: p.name || "익명", editor: !!p.editor, at: p.at,
-      }));
+      // 연결 기록(meta) 수가 아니라 ID 수로 센다
+      const list = Object.values(state).map((metas) => {
+        const p = metas[metas.length - 1] || {};
+        return { name: p.name || "익명", editor: metas.some((x) => x.editor), at: p.at };
+      });
       setPeople(list);
     }).subscribe(async (status) => {
       if (status === "SUBSCRIBED") {
