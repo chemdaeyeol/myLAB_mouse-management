@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { createPortal } from "react-dom";
 import {
   Plus, Pencil, Trash2, Check, X, ChevronDown, ChevronUp, Search,
-  History, GripVertical, Rat, CheckCircle2, RotateCcw, Lock, Unlock, MessageCircle, Users, FlaskConical, CalendarDays, StickyNote, Microscope,
+  ListTodo, GripVertical, Rat, CheckCircle2, RotateCcw, Lock, Unlock, MessageCircle, Users, FlaskConical, CalendarDays, StickyNote, Microscope,
 } from "lucide-react";
 import { hasConfig, supabase, OWNER_EMAIL } from "./supabaseClient";
 import { useTable } from "./db";
@@ -641,6 +641,100 @@ function Ticker({ cages, byCage, doxRows }) {
         {seq}
         <span aria-hidden="true">{seq}</span>
       </div>
+    </div>
+  );
+}
+
+// 주간 현황(월~일): 자동(Cycle 시작·종료, 3주 된 baby) + 직접 입력한 기록
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fromYmd = (v) => { const m = String(v || "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+// 몇 년 몇 주차 (월요일 시작 · 그 주 목요일이 속한 해 기준, ISO 방식)
+const weekNo = (ws) => {
+  const th = new Date(ws); th.setDate(ws.getDate() + 3);
+  const jan1 = new Date(th.getFullYear(), 0, 1);
+  return { y: th.getFullYear() % 100, w: Math.floor((th - jan1) / 86400000 / 7) + 1 };
+};
+const dayLabel = (d) => `${d.getMonth() + 1}/${d.getDate()} (${"일월화수목금토"[d.getDay()]})`;
+
+function collectWeek(cages, byCage, doxRows, scheds, todos) {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const ws = new Date(t); ws.setDate(t.getDate() - ((t.getDay() + 6) % 7));   // 이번 주 월요일
+  const we = new Date(ws); we.setDate(ws.getDate() + 6);                       // 일요일
+  const inWeek = (d) => d && d >= ws && d <= we;
+  const items = [];
+  cages.forEach((c) => {
+    if (c.done) return;
+    const mm = byCage[c.id] || [];
+    // Cycle 시작·종료
+    const ids = schedIdsOf(c);
+    const labels = new Set(mm.map((m) => normTarget(m.label)));
+    (doxRows || []).filter((r) => ids.includes(r.sched_id)).forEach((r) => {
+      const k = normTarget(r.target);
+      if (k && !labels.has(k) && !isCageWide(r.target, c.label)) return;
+      const sp = cycleSpan(r.dates); if (!sp) return;
+      const kind = (scheds || []).find((x) => x.id === r.sched_id)?.kind || "DOX";
+      const who = (r.target || "").trim() && !isCageWide(r.target, c.label) ? ` · ${r.target.trim()}` : "";
+      const dose = r.dose ? ` · ${r.dose}` : "";
+      if (inWeek(sp.a)) items.push({ key: "s" + c.id + r.id, d: sp.a, tag: kind, text: `${c.label}${who} ${kind} 시작${dose}` });
+      if (inWeek(sp.b) && sp.b.getTime() !== sp.a.getTime())
+        items.push({ key: "e" + c.id + r.id, d: sp.b, tag: kind, text: `${c.label}${who} ${kind} 종료` });
+    });
+    // baby 3주 → Genotyping (이미 지났는데 그대로면 계속 표시)
+    mm.forEach((m) => {
+      if (!(m.label || "").trim().toUpperCase().startsWith("BABY")) return;
+      const b = parseDob(m.dob); if (!b) return;
+      const d = new Date(b); d.setDate(b.getDate() + 21);
+      if (d <= we) items.push({ key: "b" + m.id, d, tag: "Genotyping", late: d < ws, text: `${c.label} baby 3주 (DOB ${m.dob})` });
+    });
+  });
+  // 직접 입력: 이번 주 것 + 지난 주까지 체크 안 된 것
+  (todos || []).forEach((x) => {
+    const d = fromYmd(x.day); if (!d) return;
+    if (inWeek(d) || (d < ws && !x.done))
+      items.push({ key: "t" + x.id, d, tag: "기록", late: d < ws, todo: x, text: x.text });
+  });
+  items.sort((a, b) => (a.d - b.d) || (a.todo ? 1 : 0) - (b.todo ? 1 : 0));
+  return { ws, we, items };
+}
+
+function WeekPanel({ cages, byCage, doxRows, scheds, todos, todoOps, canEdit, me }) {
+  const { ws, we, items } = collectWeek(cages, byCage, doxRows, scheds, todos);
+  const [day, setDay] = useState(() => ymd(new Date()));
+  const [text, setText] = useState("");
+  const add = async () => {
+    const v = text.trim(); if (!v || !day) return;
+    setText("");
+    await todoOps.add({ day, text: v, done: false }, me, `기록 ${v}`);
+  };
+  return (
+    <div className="panel logs">
+      <h3>{weekNo(ws).y}년 {weekNo(ws).w}주차 주간 현황 <span className="week-range">{dayLabel(ws)} ~ {dayLabel(we)}</span></h3>
+      {items.length === 0 ? <p className="muted">이번 주 기록이 없어요.</p> :
+        items.map((x) => (
+          <div key={x.key} className={"logrow" + (x.todo?.done ? " todo-done" : "")}>
+            <span className={"lwho mono" + (x.late ? " late" : "")}>{dayLabel(x.d)}</span>
+            <span className="lact">{x.tag}</span>
+            <span className="ltar">{x.text}</span>
+            {x.todo && (
+              <span className="todo-act">
+                <input type="checkbox" checked={!!x.todo.done} disabled={!canEdit}
+                  onChange={() => todoOps.update(x.todo.id, { done: !x.todo.done }, me, `기록 ${x.todo.text}`)} />
+                {canEdit && (
+                  <button className="iconbtn danger" title="삭제"
+                    onClick={() => todoOps.remove(x.todo.id, me, `기록 ${x.todo.text}`)}><Trash2 size={13} /></button>
+                )}
+              </span>
+            )}
+          </div>
+        ))}
+      {canEdit && (
+        <div className="todo-add">
+          <input className="in" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+          <input className="in" value={text} placeholder="기록 입력" onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && add()} />
+          <button className="btn btn-p" onClick={add} disabled={!text.trim()}><Plus size={15} /> 추가</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -1366,7 +1460,7 @@ function AppInner() {
   const [mice, ops] = useTable("mc_mice", ["cage_id", "sort"]);
   const [doxRows, doxOps] = useTable("mc_dox", ["sort"]);
   const [scheds, schedOps] = useTable("mc_sched", ["created_at"]);
-  const [logs] = useTable("mc_log", []);
+  const [todos, todoOps] = useTable("mc_todo", ["day"]);
 
 
   if (!hasConfig) {
@@ -1395,7 +1489,6 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
     (byCage[c.id] || [])
       .filter((m) => (m.label || "").trim().toUpperCase().startsWith("BABY") && (ageWeeks(m.dob) ?? 0) >= 3)
       .map((m) => ({ id: m.id, cage: c.label, tab: GROUPS.find((g) => g.key === c.grp)?.label || "", dob: m.dob, w: ageWeeks(m.dob) })));
-  const recentLogs = [...logs].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, 12);
 
   const addCage = async () => {
     const label = await askText({
@@ -1439,25 +1532,17 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
             <button className={"btn " + (canEdit ? "btn-p" : "btn-s")} onClick={toggleEdit}>
               {canEdit ? <><Unlock size={14} /> 편집 중</> : <><Lock size={14} /> 편집</>}
             </button>
-            <button className="btn btn-s" onClick={() => setShowLog((v) => !v)}><History size={14} /> 변경 기록</button>
+            <button className="btn btn-s" onClick={() => setShowLog((v) => !v)}><ListTodo size={14} /> 주간 현황</button>
           </div>
         </div>
       </header>
 
 
       {showLog && (
-        <div className="wrap"><div className="panel logs">
-          <h3>최근 변경</h3>
-          {recentLogs.length === 0 ? <p className="muted">아직 기록이 없어요.</p> :
-            recentLogs.map((l) => (
-              <div key={l.id} className="logrow">
-                <span className="lwho">{l.who || "—"}</span>
-                <span className="lact">{l.action}</span>
-                <span className="ltar">{l.target}</span>
-                <span className="ltime mono">{(l.created_at || "").slice(5, 16).replace("T", " ")}</span>
-              </div>
-            ))}
-        </div></div>
+        <div className="wrap">
+          <WeekPanel cages={cages} byCage={byCage} doxRows={doxRows} scheds={scheds}
+            todos={todos} todoOps={todoOps} canEdit={canEdit} me={me} />
+        </div>
       )}
 
       <nav className="tabs"><div className="wrap tabs-in">
