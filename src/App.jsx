@@ -28,6 +28,7 @@ const EXP_TAGS = [
   { key: "genotyping", label: "Genotyping",  color: "#8A5316", bg: "#FDF3E3" },
   { key: "tam",        label: "TAM Treatment",    color: "#5B37A7", bg: "#EFEAFB" },
   { key: "dox",        label: "DOX Treatment",    color: "#12509B", bg: "#E8F1FD" },
+  { key: "tam_plan",   label: "TAM 예정",    color: "#9C2F6B", bg: "#FBEAF3" },
   { key: "weaning",    label: "DOX 예정",    color: "#166B3C", bg: "#E8F6ED" },
   { key: "waiting",    label: "실험 대기",    color: "#5A6470", bg: "#EFF1F4" },
 ];
@@ -1198,7 +1199,7 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
                     </>, document.body)}
                 </span>
               )}
-              {canEdit && cage.grp === "behavior" && (
+              {canEdit && (
                 <button className="iconbtn" title={cage.done ? "완료 취소" : "실험 완료로 표시"}
                   onClick={() => cageOps.update(cage.id, { done: !cage.done, done_at: cage.done ? null : new Date().toISOString() },
                     me, `케이지 ${cage.label} ${cage.done ? "완료 취소" : "실험 완료"}`)}>
@@ -1297,6 +1298,27 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
 
 /* ---------------- DOX schedule ---------------- */
 /* ---------------- app ---------------- */
+/* 3주 넘은 baby 알림 팝업 */
+function BabyAlert({ list, onClose }) {
+  useScrollLock(true);
+  return (
+    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal intro" role="dialog" aria-modal="true">
+        <h3 className="modal-title">Genotyping 확인 필요</h3>
+        <p className="modal-body">3주가 지났는데 아직 baby로 표시된 마우스가 있어요</p>
+        <ul className="intro-list">
+          {list.map((b) => (
+            <li key={b.id}><b>{b.cage}</b> ({b.tab}) - DOB {b.dob} · {b.w.toFixed(1)}주</li>
+          ))}
+        </ul>
+        <div className="modal-actions">
+          <button className="btn btn-p" style={{ flex: 1 }} onClick={onClose}>확인</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AppInner() {
   const [grp, setGrp] = useState("chd8");
   const [q, setQ] = useState("");
@@ -1311,6 +1333,7 @@ function AppInner() {
   const [chatOpen, setChatOpen] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
   const [intro, setIntro] = useState(() => shouldShowIntro());
+  const [babyAlertOff, setBabyAlertOff] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10000); return () => clearInterval(t); }, []);
   const people = usePresence(readChatName(), canEdit);
@@ -1353,8 +1376,8 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
   }
 
   const allG = cages.filter((c) => c.grp === grp);
-  const doneCages = grp === "behavior" ? allG.filter((c) => c.done) : [];
-  const gCages = grp === "behavior" ? allG.filter((c) => !c.done) : allG;
+  const doneCages = allG.filter((c) => c.done);
+  const gCages = allG.filter((c) => !c.done);
   const byCage = {};
   mice.forEach((m) => { (byCage[m.cage_id] = byCage[m.cage_id] || []).push(m); });
   const totalMice = gCages.reduce((n, c) => n + (byCage[c.id]?.length || 0), 0);
@@ -1367,6 +1390,11 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
     const keys = new Set(cyc.map((r) => normTarget(r.target)).filter(Boolean));
     return mm.some((m) => keys.has(normTarget(m.label)));
   });
+  // 3주가 넘었는데 아직 baby로 남아 있는 마우스 (genotyping 필요) — 완료된 케이지는 제외
+  const overdueBabies = cages.filter((c) => !c.done).flatMap((c) =>
+    (byCage[c.id] || [])
+      .filter((m) => (m.label || "").trim().toUpperCase().startsWith("BABY") && (ageWeeks(m.dob) ?? 0) >= 3)
+      .map((m) => ({ id: m.id, cage: c.label, tab: GROUPS.find((g) => g.key === c.grp)?.label || "", dob: m.dob, w: ageWeeks(m.dob) })));
   const recentLogs = [...logs].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, 12);
 
   const addCage = async () => {
@@ -1528,6 +1556,9 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
           cycleOps={doxOps} cages={cages} cageOps={cageOps} onClose={() => setSchedOpen(false)} />
       )}
       {intro && <IntroModal onClose={() => setIntro(false)} />}
+      {!intro && !babyAlertOff && overdueBabies.length > 0 && (
+        <BabyAlert list={overdueBabies} onClose={() => setBabyAlertOff(true)} />
+      )}
       {chatOpen
         ? <ChatPanel onClose={() => setChatOpen(false)} askName={askText} />
         : <button className="chat-fab" title="참여자 대화" onClick={() => setChatOpen(true)}>
