@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Trash2 } from "lucide-react";
+import { tr } from "./i18n";
 
 /* 팝업이 열려 있는 동안 뒤 화면 스크롤 잠금 */
 export function useScrollLock(active) {
@@ -54,9 +55,9 @@ export function ConfirmProvider({ children }) {
                 if (e.key === "Escape") closeAsk(null);
               }} />
             <div className="modal-actions">
-              <button className="btn btn-s" onClick={() => closeAsk(null)}>취소</button>
+              <button className="btn btn-s" onClick={() => closeAsk(null)}>{tr("취소")}</button>
               <button className="btn btn-p" disabled={!ask.value.trim()}
-                onClick={() => closeAsk(ask.value.trim())}>{ask.okText || "추가"}</button>
+                onClick={() => closeAsk(ask.value.trim())}>{ask.okText || tr("추가")}</button>
             </div>
           </div>
         </div>
@@ -70,9 +71,9 @@ export function ConfirmProvider({ children }) {
             <h3 className="modal-title">{state.title}</h3>
             {state.body && <p className="modal-body">{state.body}</p>}
             <div className="modal-actions">
-              <button className="btn btn-s" onClick={() => close(false)}>취소</button>
+              <button className="btn btn-s" onClick={() => close(false)}>{tr("취소")}</button>
               <button className={"btn " + (state.danger ? "btn-danger" : "btn-p")} autoFocus
-                onClick={() => close(true)}>{state.okText || "삭제"}</button>
+                onClick={() => close(true)}>{state.okText || tr("삭제")}</button>
             </div>
           </div>
         </div>

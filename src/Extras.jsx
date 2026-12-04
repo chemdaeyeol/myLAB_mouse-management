@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Send, X, MessageCircle } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import { useScrollLock } from "./ui.jsx";
+import { tr } from "./i18n";
 
 const NAME_KEY = "mc_chat_name";
 export const readChatName = () => { try { return localStorage.getItem(NAME_KEY) || ""; } catch { return ""; } };
@@ -29,7 +30,7 @@ export function usePresence(myName, canEdit) {
       // 연결 기록(meta) 수가 아니라 ID 수로 센다
       const list = Object.values(state).map((metas) => {
         const p = metas[metas.length - 1] || {};
-        return { name: p.name || "익명", editor: metas.some((x) => x.editor), at: p.at };
+        return { name: p.name || tr("익명"), editor: metas.some((x) => x.editor), at: p.at };
       });
       setPeople(list);
     }).subscribe(async (status) => {
@@ -66,13 +67,13 @@ export function ChatPanel({ onClose, askName }) {
     const t = text.trim(); if (!t) return;
     let who = name;
     if (!who) {
-      who = await askName({ title: "이름을 입력하세요", body: "채팅에 표시될 이름이에요.", placeholder: "예: 대열", okText: "확인" });
+      who = await askName({ title: tr("이름을 입력하세요"), body: tr("채팅에 표시될 이름이에요."), placeholder: tr("예: 대열"), okText: tr("확인") });
       if (!who) return;
       setName(who); saveChatName(who);
     }
     setText("");
     const { error } = await supabase.from("mc_chat").insert({ name: who, text: t });
-    if (error) alert("전송 실패: " + error.message);
+    if (error) alert(tr("전송 실패: ") + error.message);
     await load();
   };
 
@@ -85,21 +86,21 @@ export function ChatPanel({ onClose, askName }) {
     <aside className="chat">
       <div className="chat-head">
         <MessageCircle size={16} />
-        <b>참여자 대화</b>
+        <b>{tr("참여자 대화")}</b>
         {name && <span className="chat-me">{name}</span>}
         <button className="iconbtn" onClick={onClose}><X size={16} /></button>
       </div>
       <div className="chat-body" ref={boxRef}>
-        {rows.length === 0 ? <p className="muted" style={{ padding: 12 }}>아직 메시지가 없어요.</p> :
+        {rows.length === 0 ? <p className="muted" style={{ padding: 12 }}>{tr("아직 메시지가 없어요.")}</p> :
           rows.map((r) => (
             <div key={r.id} className={"msg" + (r.name === name ? " mine" : "")}>
-              <div className="msg-meta"><b>{r.name || "익명"}</b><span>{fmt(r.created_at)}</span></div>
+              <div className="msg-meta"><b>{r.name || tr("익명")}</b><span>{fmt(r.created_at)}</span></div>
               <div className="msg-text">{r.text}</div>
             </div>
           ))}
       </div>
       <div className="chat-input">
-        <input className="in" value={text} placeholder="메시지 입력"
+        <input className="in" value={text} placeholder={tr("메시지 입력")}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && send()} />
         <button className="btn btn-p" onClick={send} disabled={!text.trim()}><Send size={15} /></button>
@@ -128,20 +129,20 @@ export function IntroModal({ onClose }) {
       onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className={"modal intro" + (leaving ? " suck" : "")} role="dialog" aria-modal="true">
         <h3 className="modal-title">Mouse Management Website (Beta)</h3>
-        <p className="modal-body">마우스 관리 현황을 쉽게 볼 수 있어요</p>
+        <p className="modal-body">{tr("마우스 관리 현황을 쉽게 볼 수 있어요")}</p>
         <ul className="intro-list">
-          <li><b>탭</b> - 현재 관리중인 Cage 탭을 볼 수 있어요</li>
-          <li><b>검색</b> - 유전자형 · DOB 등을 검색할 수 있어요</li>
-          <li><b>주령 배지</b> - 마우스 나이를 주 · 개월 · 년 단위로 자동 전환할 수 있어요</li>
-          <li><b>유전자형</b> - 각 마우스 칸에 커서를 올리면 팁이 표시돼요</li>
-          <li><b>대화</b> - 오른쪽 아래 톡 기능으로 소통이 가능해요</li>
+          <li><b>{tr("탭")}</b> - {tr("현재 관리중인 Cage 탭을 볼 수 있어요")}</li>
+          <li><b>{tr("검색")}</b> - {tr("유전자형 · DOB 등을 검색할 수 있어요")}</li>
+          <li><b>{tr("주령 배지")}</b> - {tr("마우스 나이를 주 · 개월 · 년 단위로 자동 전환할 수 있어요")}</li>
+          <li><b>{tr("유전자형")}</b> - {tr("각 마우스 칸에 커서를 올리면 팁이 표시돼요")}</li>
+          <li><b>{tr("대화")}</b> - {tr("오른쪽 아래 톡 기능으로 소통이 가능해요")}</li>
         </ul>
         <label className="intro-check">
           <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />
-          오늘 하루 보지 않기
+          {tr("오늘 하루 보지 않기")}
         </label>
         <div className="modal-actions">
-          <button className="btn btn-p" style={{ flex: 1 }} onClick={close}>확인</button>
+          <button className="btn btn-p" style={{ flex: 1 }} onClick={close}>{tr("확인")}</button>
         </div>
       </div>
     </div>

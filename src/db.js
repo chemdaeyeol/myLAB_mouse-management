@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "./supabaseClient";
+import { tr } from "./i18n";
 
 // 링크만 알면 열람·편집. 변경 시 누가 했는지 기록.
 export function useTable(table, orderCols) {
@@ -34,7 +35,7 @@ export function useTable(table, orderCols) {
   const add = async (row, who, target) => {
     let { error } = await supabase.from(table).insert({ ...row, updated_by: who || "" });
     if (error && missingCol(error)) ({ error } = await supabase.from(table).insert(row));
-    if (error) { console.error(error); alert("저장 실패: " + error.message); return; }
+    if (error) { console.error(error); alert(tr("저장 실패: ") + error.message); return; }
     await logIt(who, "추가", target || "");
     await load();
   };
@@ -42,13 +43,13 @@ export function useTable(table, orderCols) {
     let { error } = await supabase.from(table)
       .update({ ...patch, updated_by: who || "", updated_at: new Date().toISOString() }).eq("id", id);
     if (error && missingCol(error)) ({ error } = await supabase.from(table).update(patch).eq("id", id));
-    if (error) { console.error(error); alert("수정 실패: " + error.message); return; }
+    if (error) { console.error(error); alert(tr("수정 실패: ") + error.message); return; }
     await logIt(who, "수정", target || "");
     await load();
   };
   const remove = async (id, who, target) => {
     const { error } = await supabase.from(table).delete().eq("id", id);
-    if (error) { console.error(error); alert("삭제 실패: " + error.message); return; }
+    if (error) { console.error(error); alert(tr("삭제 실패: ") + error.message); return; }
     await logIt(who, "삭제", target || "");
     await load();
   };

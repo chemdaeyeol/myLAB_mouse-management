@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Plus, Pencil, Trash2, Check, X, ChevronDown, ChevronUp, Search,
+  Plus, Pencil, Trash2, Check, X, ChevronDown, ChevronUp, Search, Globe,
   ListTodo, GripVertical, Rat, CheckCircle2, RotateCcw, Lock, Unlock, MessageCircle, Users, FlaskConical, CalendarDays, StickyNote, Microscope,
 } from "lucide-react";
 import { hasConfig, supabase, OWNER_EMAIL } from "./supabaseClient";
 import { useTable } from "./db";
 import { ConfirmProvider, useConfirm, usePrompt, useScrollLock } from "./ui.jsx";
+import { tr, getLang, setLang as saveLang, weekdayShort, LOCALE } from "./i18n";
 import { ChatPanel, IntroModal, shouldShowIntro, usePresence, readChatName } from "./Extras.jsx";
 
 /* ---------------- constants ---------------- */
@@ -137,24 +138,24 @@ function MemoModal({ title, sub, value, weight, withWeight, canEdit, onSave, onC
         {canEdit ? (
           <>
             <textarea className="in memo-text" rows={6} autoFocus value={text}
-              placeholder="메모를 입력하세요" onChange={(e) => setText(e.target.value)} />
+              placeholder={tr("메모를 입력하세요")} onChange={(e) => setText(e.target.value)} />
             {withWeight && (
-              <label className="memo-wt"><span>무게</span>
+              <label className="memo-wt"><span>{tr("무게")}</span>
                 <input className="in" value={wt} placeholder="14.5g" onChange={(e) => setWt(e.target.value)} /></label>
             )}
             <div className="modal-actions">
-              <button className="btn btn-s" onClick={onClose}>취소</button>
+              <button className="btn btn-s" onClick={onClose}>{tr("취소")}</button>
               <button className="btn btn-p" disabled={busy} onClick={async () => {
                 setBusy(true); await onSave({ text: text.trim(), weight: wt.trim() }); setBusy(false); onClose();
-              }}>저장</button>
+              }}>{tr("저장")}</button>
             </div>
           </>
         ) : (
           <>
-            {text ? <p className="memo-view">{text}</p> : <p className="muted">메모가 없어요.</p>}
-            {withWeight && wt && <p className="memo-view-wt">무게 <b>{wt}</b></p>}
+            {text ? <p className="memo-view">{text}</p> : <p className="muted">{tr("메모가 없어요.")}</p>}
+            {withWeight && wt && <p className="memo-view-wt">{tr("무게")} <b>{wt}</b></p>}
             <div className="modal-actions">
-              <button className="btn btn-p" style={{ flex: 1 }} onClick={onClose}>닫기</button>
+              <button className="btn btn-p" style={{ flex: 1 }} onClick={onClose}>{tr("닫기")}</button>
             </div>
           </>
         )}
@@ -177,11 +178,11 @@ function MouseForm({ init, cage, onSave, onCancel, cols = 6 }) {
           <Field label={cage.g2_label || "G2"}><input className="in" value={f.g2} onChange={set("g2")} placeholder="O/X/HT" /></Field>
           <Field label={cage.g3_label || "G3"}><input className="in" value={f.g3} onChange={set("g3")} placeholder="O/X/HM" /></Field>
           <Field label="DOB"><input className="in" value={f.dob} onChange={set("dob")} placeholder="26.05.18" /></Field>
-          <Field label="무게"><input className="in" value={f.weight} onChange={set("weight")} placeholder="14.5g" /></Field>
-          <Field label="비고"><input className="in wide" value={f.note} onChange={set("note")} placeholder="tdT HM로 교체필요 / IHC-14" /></Field>
+          <Field label={tr("무게")}><input className="in" value={f.weight} onChange={set("weight")} placeholder="14.5g" /></Field>
+          <Field label={tr("비고")}><input className="in wide" value={f.note} onChange={set("note")} placeholder={tr("tdT HM로 교체필요 / IHC-14")} /></Field>
           <div className="mform-actions">
-            <button className="btn btn-s" onClick={onCancel}><X size={14} /> 취소</button>
-            <button className="btn btn-p" onClick={() => onSave(f)}><Check size={14} /> 저장</button>
+            <button className="btn btn-s" onClick={onCancel}><X size={14} /> {tr("취소")}</button>
+            <button className="btn btn-p" onClick={() => onSave(f)}><Check size={14} /> {tr("저장")}</button>
           </div>
         </div>
       </td>
@@ -193,7 +194,7 @@ function MouseRow({ m, idx, cage, ops, me, canDrag, isBaby, w, drag, onGrab, set
   const { unit, cycle } = useContext(AgeUnitCtx);
   const canEdit = useContext(EditCtx);
   const [tip, setTip] = useState(null);     // 말풍선 {left, top, text} — 메모·농도 공용
-  const tipText = [m.note, m.weight ? `무게 ${m.weight}` : ""].filter(Boolean).join("\n");
+  const tipText = [m.note, m.weight ? `${tr("무게")} ${m.weight}` : ""].filter(Boolean).join("\n");
   useEffect(() => {                          // 스크롤하면 말풍선 닫기 (위치 어긋남 방지)
     if (!tip) return;
     const off = () => setTip(null);
@@ -245,7 +246,7 @@ function MouseRow({ m, idx, cage, ops, me, canDrag, isBaby, w, drag, onGrab, set
         <span className="dob-wrap">
           <span className="dob-date">{m.dob}</span>
           {ageBadge(w, unit) && (
-            <button className="age" title="클릭하면 단위 전환 (주 · 개월 · 년)"
+            <button className="age" title={tr("클릭하면 단위 전환 (주 · 개월 · 년)")}
               onClick={(e) => { e.stopPropagation(); cycle(); }}
               onPointerDown={(e) => e.stopPropagation()}>{ageBadge(w, unit)}</button>
           )}
@@ -262,12 +263,12 @@ function MouseRow({ m, idx, cage, ops, me, canDrag, isBaby, w, drag, onGrab, set
       <td className="row-actions">
         {canEdit && <>
           <button className={"iconbtn" + (m.prep ? " prep-on" : "")}
-            title={m.prep ? "Prep 완료 취소" : "Prep 완료로 표시"}
+            title={m.prep ? tr("Prep 완료 취소") : tr("Prep 완료로 표시")}
             onClick={() => ops.update(m.id, { prep: !m.prep }, me, `${cage.label} / ${m.label} Prep ${m.prep ? "취소" : "완료"}`)}
             onPointerDown={(e) => e.stopPropagation()}><Microscope size={13} /></button>
-          <button className="iconbtn" title="수정" onClick={() => setEditing(m.id)}
+          <button className="iconbtn" title={tr("수정")} onClick={() => setEditing(m.id)}
             onPointerDown={(e) => e.stopPropagation()}><Pencil size={13} /></button>
-          <button className="iconbtn danger" title="삭제" onClick={() => confirmDelete(m)}
+          <button className="iconbtn danger" title={tr("삭제")} onClick={() => confirmDelete(m)}
             onPointerDown={(e) => e.stopPropagation()}><Trash2 size={13} /></button>
         </>}
       </td>
@@ -339,7 +340,7 @@ function doneSummary(items, kind) {
   const tam = isTamKind(kind);
   const byDose = new Map();
   items.forEach((r) => {
-    const d = (r.dose || "").trim() || "용량 미기재";
+    const d = (r.dose || "").trim() || tr("용량 미기재");
     const add = tam ? spanDays(cycleSpan(r.dates)) : 1;
     byDose.set(d, (byDose.get(d) || 0) + add);
   });
@@ -348,7 +349,7 @@ function doneSummary(items, kind) {
   const parts = [...byDose].map(([d, n]) => (tam ? `${d} × ${n}D` : `${d} × ${n}`));
   const doses = parts.length === 1
     ? (tam ? parts[0] : `${parts[0]} Cycle`)
-    : `총 ${total}${unit} (${parts.join(", ")})`;
+    : tr("총 {x} ({p})", { x: `${total}${unit}`, p: parts.join(", ") });
   const first = cycleSpan(items[0].dates), last = cycleSpan(items[items.length - 1].dates);
   const range = first && last ? fmtRange(first.a, last.b) : "";
   return { doses, range };
@@ -361,7 +362,7 @@ function doneSummary(items, kind) {
 //  모두 끝남 → "모두 완료" / 아직 시작 전 → "시작 전"
 function schedAmount(items, kind) {
   const tam = isTamKind(kind);
-  if (!items.length) return "시작 전";
+  if (!items.length) return tr("시작 전");
   const t = new Date(); t.setHours(0, 0, 0, 0);
   const done = (r, sp) => r.status === "완료" || (sp && sp.b < t);
   const progressed = (list) => {
@@ -386,20 +387,20 @@ function schedAmount(items, kind) {
   const allDone = (list) => list.every((r) => done(r, cycleSpan(r.dates)));
 
   if (!hasTargets(items)) {
-    if (allDone(items)) return "모두 완료";
+    if (allDone(items)) return tr("모두 완료");
     const n = progressed(items);
-    return n ? (tam ? `${n}D` : `${fmtCycle(n)} Cycle`) : "시작 전";
+    return n ? (tam ? `${n}D` : `${fmtCycle(n)} Cycle`) : tr("시작 전");
   }
   const groups = groupCycles(items);
-  if (groups.every((g) => allDone(g.items))) return "모두 완료";
+  if (groups.every((g) => allDone(g.items))) return tr("모두 완료");
   // 완료된 마우스와 아직 시작 전인 마우스는 제외
   const active = groups
     .filter((g) => !allDone(g.items))
     .map((g) => ({ g, n: progressed(g.items) }))
     .filter((x) => x.n > 0);
-  if (!active.length) return "시작 전";
-  const shown = active.slice(0, 4).map(({ g, n }) => `${g.target || "케이지 전체"} ${unit(n)}`);
-  const more = active.length > 4 ? ` 외 ${active.length - 4}` : "";
+  if (!active.length) return tr("시작 전");
+  const shown = active.slice(0, 4).map(({ g, n }) => `${g.target || tr("케이지 전체")} ${unit(n)}`);
+  const more = active.length > 4 ? ` ${tr("외 {n}", { n: active.length - 4 })}` : "";
   return shown.join(" · ") + (tam ? "" : " Cycle") + more;
 }
 
@@ -425,32 +426,32 @@ function CycleGen({ sched, countFor, onCreate }) {
   return (
     <div className="gen">
       <div className="gen-row">
-        <label className="gen-f sm"><span>대상</span>
+        <label className="gen-f sm"><span>{tr("대상")}</span>
           <input className="in" value={g.target} placeholder="M4"
             onChange={(e) => setG({ ...g, target: e.target.value })} /></label>
-        <label className="gen-f"><span>시작일</span>
+        <label className="gen-f"><span>{tr("시작일")}</span>
           <input className="in" type="date" value={g.start}
             onChange={(e) => setG({ ...g, start: e.target.value })} /></label>
-        <label className="gen-f sm"><span>투여</span>
+        <label className="gen-f sm"><span>{tr("투여")}</span>
           <input className="in" type="number" min="1" value={g.on}
-            onChange={(e) => setG({ ...g, on: e.target.value })} /><i>일</i></label>
-        <label className="gen-f sm"><span>휴식</span>
+            onChange={(e) => setG({ ...g, on: e.target.value })} /><i>{tr("일")}</i></label>
+        <label className="gen-f sm"><span>{tr("휴식")}</span>
           <input className="in" type="number" min="0" value={g.off}
-            onChange={(e) => setG({ ...g, off: e.target.value })} /><i>일</i></label>
-        <label className="gen-f sm"><span>반복</span>
+            onChange={(e) => setG({ ...g, off: e.target.value })} /><i>{tr("일")}</i></label>
+        <label className="gen-f sm"><span>{tr("반복")}</span>
           <input className="in" type="number" min="1" value={g.times}
-            onChange={(e) => setG({ ...g, times: e.target.value })} /><i>회</i></label>
-        <label className="gen-f"><span>농도</span>
+            onChange={(e) => setG({ ...g, times: e.target.value })} /><i>{tr("회")}</i></label>
+        <label className="gen-f"><span>{tr("농도")}</span>
           <input className="in" value={g.dose} placeholder="0.15mg"
             onChange={(e) => setG({ ...g, dose: e.target.value })} /></label>
-        <label className="gen-f"><span>이름 형식</span>
-          <input className="in" value={g.label} placeholder="{n}차"
+        <label className="gen-f"><span>{tr("이름 형식")}</span>
+          <input className="in" value={g.label} placeholder={tr("{n}차")}
             onChange={(e) => setG({ ...g, label: e.target.value })} /></label>
       </div>
 
       {preview.length > 0 && (
         <div className="gen-prev">
-          <span className="gen-prev-t">미리보기 {preview.length}개</span>
+          <span className="gen-prev-t">{tr("미리보기 {n}개", { n: preview.length })}</span>
           {preview.slice(0, 8).map((c, i) => <span key={i} className="gen-chip mono">{c.dates}</span>)}
           {preview.length > 8 && <span className="gen-chip more">＋{preview.length - 8}</span>}
         </div>
@@ -469,7 +470,7 @@ function CycleGen({ sched, countFor, onCreate }) {
           })));
           setBusy(false);
         }}>
-        <Plus size={14} /> {busy ? "생성 중…" : `Cycle ${preview.length}개 생성`}
+        <Plus size={14} /> {busy ? tr("생성 중…") : tr("Cycle {n}개 생성", { n: preview.length })}
       </button>
     </div>
   );
@@ -494,7 +495,7 @@ function StatusBadge({ value, onChange, disabled }) {
   return (
     <span className="stat-wrap">
       <button ref={btnRef} className={"dstat " + statusClass(value)} disabled={disabled}
-        onClick={() => (pos ? setPos(null) : openMenu())}>{value}</button>
+        onClick={() => (pos ? setPos(null) : openMenu())}>{tr(value)}</button>
       {pos && createPortal(
         <>
           <div className="menu-back" onClick={() => setPos(null)} />
@@ -502,7 +503,7 @@ function StatusBadge({ value, onChange, disabled }) {
             {SCHED_STATUS.map((st) => (
               <button key={st} className={"statmenu-item" + (st === value ? " on" : "")}
                 onClick={() => { setPos(null); if (st !== value) onChange(st); }}>
-                <span className={"dstat " + statusClass(st)}>{st}</span>
+                <span className={"dstat " + statusClass(st)}>{tr(st)}</span>
                 {st === value && <Check size={14} className="tagmenu-check" />}
               </button>
             ))}
@@ -574,19 +575,19 @@ function doseToday(items, kind) {
   const amount = runsText(sorted, spans, t, tam);
 
   const allDone = sorted.every((r) => r.status === "완료") || spans.every((sp) => sp && sp.b < t);
-  if (allDone) return { kind: "done", text: line("완료", amount), dose: doseOf(sorted) };
+  if (allDone) return { kind: "done", text: line(tr("완료"), amount), dose: doseOf(sorted) };
   const cur = spans.findIndex((sp) => sp && t >= sp.a && t <= sp.b);
   if (cur >= 0) {
     const curDose = (sorted[cur].dose || "").trim();
     const curDates = String(sorted[cur].dates || "").trim().replace(/^\d{2,4}\./, "");   // 26.10.06~10 → 10.06~10
-    return { kind: "on", text: line("투여 중", amount), dose: curDose, tip: [curDose, curDates].filter(Boolean).join(" · ") };
+    return { kind: "on", text: line(tr("투여 중"), amount), dose: curDose, tip: [curDose, curDates].filter(Boolean).join(" · ") };
   }
-  if (started.length === 0) return { kind: "next", text: line("예정", null), dose: (sorted[0].dose || "").trim() };
+  if (started.length === 0) return { kind: "next", text: line(tr("예정"), null), dose: (sorted[0].dose || "").trim() };
   // 휴식: 말풍선에 가장 최근 회차의 농도 + 날짜
   const last = started[started.length - 1];
   const lastDose = (last.dose || "").trim();
   const lastDates = String(last.dates || "").trim().replace(/^\d{2,4}\./, "");
-  return { kind: "next", text: line("휴식", amount), dose: doseOf(started), tip: [lastDose, lastDates].filter(Boolean).join(" · ") };
+  return { kind: "next", text: line(tr("휴식"), amount), dose: doseOf(started), tip: [lastDose, lastDates].filter(Boolean).join(" · ") };
 }
 
 // 오늘 투여 중 + 3일 안에 시작할 Cycle 모으기 (모든 탭의 케이지 대상)
@@ -601,16 +602,16 @@ function collectToday(cages, byCage, doxRows) {
       const k = normTarget(r.target);
       if (k && !labels.has(k) && !isCageWide(r.target, c.label)) return;   // 이 케이지에 없는 마우스의 Cycle은 제외
       const sp = cycleSpan(r.dates); if (!sp) return;
-      const who = (r.target || "").trim() || "전체";
+      const who = (r.target || "").trim() || tr("전체");
       if (t >= sp.a && t <= sp.b) {
         const day = Math.round((t - sp.a) / 86400000) + 1;
         const len = Math.round((sp.b - sp.a) / 86400000) + 1;
-        on.push({ key: c.id + r.id, text: `${c.label} · ${who} ${day}/${len}일${r.dose ? ` · ${r.dose}` : ""}` });
+        on.push({ key: c.id + r.id, text: `${c.label} · ${who} ${tr("{d}/{l}일", { d: day, l: len })}${r.dose ? ` · ${r.dose}` : ""}` });
       } else {
         const diff = Math.round((sp.a - t) / 86400000);
         if (diff > 0 && diff <= 3)
           soon.push({ key: c.id + r.id, diff,
-            text: `${c.label} · ${who} ${sp.a.getMonth() + 1}/${sp.a.getDate()} (${diff === 1 ? "내일" : `${diff}일 후`})${r.dose ? ` · ${r.dose}` : ""}` });
+            text: `${c.label} · ${who} ${sp.a.getMonth() + 1}/${sp.a.getDate()} (${diff === 1 ? tr("내일") : tr("{n}일 후", { n: diff })})${r.dose ? ` · ${r.dose}` : ""}` });
       }
     });
   });
@@ -625,9 +626,9 @@ function Ticker({ cages, byCage, doxRows }) {
 
   const seq = (
     <span className="ticker-seq">
-      {on.length > 0 && <span className="ticker-h on">● 오늘 투여</span>}
+      {on.length > 0 && <span className="ticker-h on">{tr("● 오늘 투여")}</span>}
       {on.map((x) => <span key={x.key} className="ticker-item on">{x.text}</span>)}
-      {soon.length > 0 && <span className="ticker-h">○ 곧 시작</span>}
+      {soon.length > 0 && <span className="ticker-h">{tr("○ 곧 시작")}</span>}
       {soon.map((x) => <span key={x.key} className="ticker-item">{x.text}</span>)}
     </span>
   );
@@ -636,7 +637,7 @@ function Ticker({ cages, byCage, doxRows }) {
   const dur = Math.max(22, Math.round(chars * 0.35));
 
   return (
-    <div className="ticker" role="status" aria-label="오늘 투여 알림">
+    <div className="ticker" role="status" aria-label={tr("오늘 투여 알림")}>
       <div className="ticker-track" style={{ animationDuration: `${dur}s` }}>
         {seq}
         <span aria-hidden="true">{seq}</span>
@@ -654,7 +655,7 @@ const weekNo = (ws) => {
   const jan1 = new Date(th.getFullYear(), 0, 1);
   return { y: th.getFullYear() % 100, w: Math.floor((th - jan1) / 86400000 / 7) + 1 };
 };
-const dayLabel = (d) => `${d.getMonth() + 1}/${d.getDate()} (${"일월화수목금토"[d.getDay()]})`;
+const dayLabel = (d) => `${d.getMonth() + 1}/${d.getDate()} (${weekdayShort(d.getDay())})`;
 
 function collectWeek(cages, byCage, doxRows, scheds, todos) {
   const t = new Date(); t.setHours(0, 0, 0, 0);
@@ -675,23 +676,23 @@ function collectWeek(cages, byCage, doxRows, scheds, todos) {
       const kind = (scheds || []).find((x) => x.id === r.sched_id)?.kind || "DOX";
       const who = (r.target || "").trim() && !isCageWide(r.target, c.label) ? ` · ${r.target.trim()}` : "";
       const dose = r.dose ? ` · ${r.dose}` : "";
-      if (inWeek(sp.a)) items.push({ key: "s" + c.id + r.id, d: sp.a, tag: kind, text: `${c.label}${who} ${kind} 시작${dose}` });
+      if (inWeek(sp.a)) items.push({ key: "s" + c.id + r.id, d: sp.a, tag: kind, text: `${c.label}${who} ${tr("{k} 시작", { k: kind })}${dose}` });
       if (inWeek(sp.b) && sp.b.getTime() !== sp.a.getTime())
-        items.push({ key: "e" + c.id + r.id, d: sp.b, tag: kind, text: `${c.label}${who} ${kind} 종료` });
+        items.push({ key: "e" + c.id + r.id, d: sp.b, tag: kind, text: `${c.label}${who} ${tr("{k} 종료", { k: kind })}` });
     });
     // baby 3주 → Genotyping (이미 지났는데 그대로면 계속 표시)
     mm.forEach((m) => {
       if (!(m.label || "").trim().toUpperCase().startsWith("BABY")) return;
       const b = parseDob(m.dob); if (!b) return;
       const d = new Date(b); d.setDate(b.getDate() + 21);
-      if (d <= we) items.push({ key: "b" + m.id, d, tag: "Genotyping", late: d < ws, text: `${c.label} baby 3주 (DOB ${m.dob})` });
+      if (d <= we) items.push({ key: "b" + m.id, d, tag: "Genotyping", late: d < ws, text: `${c.label} ${tr("baby 3주 (DOB {d})", { d: m.dob })}` });
     });
   });
   // 직접 입력: 이번 주 것 + 지난 주까지 체크 안 된 것
   (todos || []).forEach((x) => {
     const d = fromYmd(x.day); if (!d) return;
     if (inWeek(d) || (d < ws && !x.done))
-      items.push({ key: "t" + x.id, d, tag: "기록", late: d < ws, todo: x, text: x.text });
+      items.push({ key: "t" + x.id, d, tag: tr("기록"), late: d < ws, todo: x, text: x.text });
   });
   items.sort((a, b) => (a.d - b.d) || (a.todo ? 1 : 0) - (b.todo ? 1 : 0));
   return { ws, we, items };
@@ -708,8 +709,8 @@ function WeekPanel({ cages, byCage, doxRows, scheds, todos, todoOps, canEdit, me
   };
   return (
     <div className="panel logs">
-      <h3>{weekNo(ws).y}년 {weekNo(ws).w}주차 주간 현황 <span className="week-range">{dayLabel(ws)} ~ {dayLabel(we)}</span></h3>
-      {items.length === 0 ? <p className="muted">이번 주 기록이 없어요.</p> :
+      <h3>{tr("{y}년 {w}주차 주간 현황", weekNo(ws))} <span className="week-range">{dayLabel(ws)} ~ {dayLabel(we)}</span></h3>
+      {items.length === 0 ? <p className="muted">{tr("이번 주 기록이 없어요.")}</p> :
         items.map((x) => (
           <div key={x.key} className={"logrow" + (x.todo?.done ? " todo-done" : "")}>
             <span className={"lwho mono" + (x.late ? " late" : "")}>{dayLabel(x.d)}</span>
@@ -720,7 +721,7 @@ function WeekPanel({ cages, byCage, doxRows, scheds, todos, todoOps, canEdit, me
                 <input type="checkbox" checked={!!x.todo.done} disabled={!canEdit}
                   onChange={() => todoOps.update(x.todo.id, { done: !x.todo.done }, me, `기록 ${x.todo.text}`)} />
                 {canEdit && (
-                  <button className="iconbtn danger" title="삭제"
+                  <button className="iconbtn danger" title={tr("삭제")}
                     onClick={() => todoOps.remove(x.todo.id, me, `기록 ${x.todo.text}`)}><Trash2 size={13} /></button>
                 )}
               </span>
@@ -730,9 +731,9 @@ function WeekPanel({ cages, byCage, doxRows, scheds, todos, todoOps, canEdit, me
       {canEdit && (
         <div className="todo-add">
           <input className="in" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-          <input className="in" value={text} placeholder="기록 입력" onChange={(e) => setText(e.target.value)}
+          <input className="in" value={text} placeholder={tr("기록 입력")} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && add()} />
-          <button className="btn btn-p" onClick={add} disabled={!text.trim()}><Plus size={15} /> 추가</button>
+          <button className="btn btn-p" onClick={add} disabled={!text.trim()}><Plus size={15} /> {tr("추가")}</button>
         </div>
       )}
     </div>
@@ -746,8 +747,8 @@ function DoneLine({ target, items, open, onToggle, kind }) {
   return (
     <Tag className={"cdone" + (onToggle ? " click" : "")} onClick={onToggle}>
       <CheckCircle2 size={14} className="cdone-ic" />
-      <b>{target || "케이지 전체"}</b>
-      <span className="cdone-t">완료</span>
+      <b>{target || tr("케이지 전체")}</b>
+      <span className="cdone-t">{tr("완료")}</span>
       <span className="cdone-s">{doses}{range ? ` · ${range}` : ""}</span>
       {onToggle && (open ? <ChevronUp size={14} className="cdone-chev" /> : <ChevronDown size={14} className="cdone-chev" />)}
     </Tag>
@@ -773,14 +774,14 @@ function CageSched({ cage, schedId, scheds, cycles, ops, me }) {
         <b>{sched.name}</b>
         <span className="csched-sum">
           {isAllDone(mine) && !hasTargets(mine)
-            ? `완료 · ${doneSummary(sorted, sched.kind).doses}`
-            : <>완료 {done}/{mine.length}{cur ? ` · 진행 중 ${cur.dates}` : next ? ` · 다음 ${next.dates}` : ""}</>}
+            ? `${tr("완료")} · ${doneSummary(sorted, sched.kind).doses}`
+            : <>{tr("완료")} {done}/{mine.length}{cur ? ` · ${tr("진행 중")} ${cur.dates}` : next ? ` · ${tr("다음")} ${next.dates}` : ""}</>}
         </span>
         {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
       </button>
       {open && (
         <div className="csched-list">
-          {mine.length === 0 && <p className="muted" style={{ margin: "6px 2px" }}>등록된 Cycle이 없어요.</p>}
+          {mine.length === 0 && <p className="muted" style={{ margin: "6px 2px" }}>{tr("등록된 Cycle이 없어요.")}</p>}
           {groupCycles(mine).map((grp) => isAllDone(grp.items) ? (
             <div key={grp.target || "_all"} className="cgroup">
               <DoneLine target={grp.target} items={grp.items} kind={sched.kind} />
@@ -788,7 +789,7 @@ function CageSched({ cage, schedId, scheds, cycles, ops, me }) {
           ) : (
             <div key={grp.target || "_all"} className="cgroup">
               {hasTargets(mine) && (
-                <div className="cgroup-h">{grp.target || "케이지 전체"}<span>{grp.items.length}</span></div>
+                <div className="cgroup-h">{grp.target || tr("케이지 전체")}<span>{grp.items.length}</span></div>
               )}
               {grp.items.map((r) => (
                 <div key={r.id} className="csched-row">
@@ -839,7 +840,7 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
   const SECTIONS = [{ key: "run", label: "진행 중" }, { key: "plan", label: "예정" }, { key: "done", label: "완료" }];
 
   const addSched = async () => {
-    const name = await askText({ title: "새 투여 스케줄", body: "스케줄 이름을 입력하세요.", placeholder: "예: DOX 0.15mg 3일 사이클", okText: "만들기" });
+    const name = await askText({ title: tr("새 투여 스케줄"), body: tr("스케줄 이름을 입력하세요."), placeholder: tr("예: DOX 0.15mg 3일 사이클"), okText: tr("만들기") });
     if (name) await schedOps.add({ name, kind: "DOX" }, me, `스케줄 ${name} 생성`);
   };
 
@@ -848,12 +849,12 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
       <div className="modal lib-modal" role="dialog" aria-modal="true">
         <div className="lib-modal-head">
           <CalendarDays size={17} />
-          <b>투여 스케줄</b>
-          <span className="dox-sum">{scheds.length}개 · 해당하는 케이지에 배정</span>
+          <b>{tr("투여 스케줄")}</b>
+          <span className="dox-sum">{tr("{n}개 · 해당하는 케이지에 배정", { n: scheds.length })}</span>
           <button className="iconbtn" onClick={onClose}><X size={17} /></button>
         </div>
         <div className="lib-modal-body">
-          {scheds.length === 0 && <p className="muted" style={{ padding: "10px 2px" }}>등록된 스케줄이 없어요.</p>}
+          {scheds.length === 0 && <p className="muted" style={{ padding: "10px 2px" }}>{tr("등록된 스케줄이 없어요.")}</p>}
           {SECTIONS.map((sec) => {
             const list = byState[sec.key];
             if (!list.length) return null;
@@ -862,10 +863,10 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
             <div key={sec.key} className="lib-sec">
               {sec.key === "done" ? (
                 <button className="lib-sec-h click" onClick={() => setShowDoneSched((v) => !v)}>
-                  {sec.label}<span>{list.length}</span>{folded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+                  {tr(sec.label)}<span>{list.length}</span>{folded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
                 </button>
               ) : (
-                <div className={"lib-sec-h" + (sec.key === "run" ? " run" : "")}>{sec.label}<span>{list.length}</span></div>
+                <div className={"lib-sec-h" + (sec.key === "run" ? " run" : "")}>{tr(sec.label)}<span>{list.length}</span></div>
               )}
             {!folded && list.map((sc) => {
             const mine = cycles.filter((r) => r.sched_id === sc.id);
@@ -877,9 +878,9 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
                   <div className="lib-head" onClick={(e) => e.stopPropagation()}>
                     <select className="in" style={{ maxWidth: 96 }} value={rf.kind}
                       onChange={(e) => setRf({ ...rf, kind: e.target.value })}>
-                      {["DOX", "TAM", "기타"].map((k) => <option key={k} value={k}>{k}</option>)}
+                      {["DOX", "TAM", "기타"].map((k) => <option key={k} value={k}>{tr(k)}</option>)}
                     </select>
-                    <input className="in" autoFocus value={rf.name} placeholder="스케줄 이름"
+                    <input className="in" autoFocus value={rf.name} placeholder={tr("스케줄 이름")}
                       onChange={(e) => setRf({ ...rf, name: e.target.value })}
                       onKeyDown={async (e) => {
                         if (e.key === "Escape") setRename(null);
@@ -893,7 +894,7 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
                       onClick={async () => {
                         await schedOps.update(sc.id, { name: rf.name.trim(), kind: rf.kind }, me, `스케줄 ${rf.name} 수정`);
                         setRename(null);
-                      }}><Check size={14} /> 저장</button>
+                      }}><Check size={14} /> {tr("저장")}</button>
                   </div>
                 ) : (
                 <div className="lib-head" onClick={() => setExpand(on ? null : sc.id)}>
@@ -904,18 +905,18 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
                   {applied.length ? (
                     <span className="lib-applied">
                       {applied.slice(0, 3).map((c) => <span key={c.id} className="lib-cchip">{c.label}</span>)}
-                      {applied.length > 3 && <span className="lib-more">외 {applied.length - 3}</span>}
+                      {applied.length > 3 && <span className="lib-more">{tr("외 {n}", { n: applied.length - 3 })}</span>}
                     </span>
-                  ) : <span className="lib-none">배정된 케이지 없음</span>}
+                  ) : <span className="lib-none">{tr("배정된 케이지 없음")}</span>}
                   {canEdit && (
                     <span className="lib-act">
-                      <button className="iconbtn" title="이름 수정"
+                      <button className="iconbtn" title={tr("이름 수정")}
                         onClick={(e) => { e.stopPropagation(); setRename(sc.id); setRf({ name: sc.name || "", kind: sc.kind || "DOX" }); }}>
                         <Pencil size={14} /></button>
-                      <button className="iconbtn danger" title="스케줄 삭제"
+                      <button className="iconbtn danger" title={tr("스케줄 삭제")}
                         onClick={async (e) => {
                           e.stopPropagation();
-                          const ok = await confirm({ title: "스케줄을 삭제할까요?", body: `${sc.name} · Cycle ${mine.length}건이 함께 삭제됩니다.` });
+                          const ok = await confirm({ title: tr("스케줄을 삭제할까요?"), body: tr("{name} · Cycle {n}건이 함께 삭제됩니다.", { name: sc.name, n: mine.length }) });
                           if (ok) await schedOps.remove(sc.id, me, `스케줄 ${sc.name} 삭제`);
                         }}><Trash2 size={14} /></button>
                     </span>
@@ -936,15 +937,15 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
                           <DoneLine target={grp.target} items={grp.items} kind={sc.kind} open={!folded}
                             onToggle={() => setOpenDone((o) => ({ ...o, [gk]: !o[gk] }))} />
                         ) : hasTargets(mine) && (
-                          <div className="cgroup-h">{grp.target || "케이지 전체"}<span>{grp.items.length}</span></div>
+                          <div className="cgroup-h">{grp.target || tr("케이지 전체")}<span>{grp.items.length}</span></div>
                         )}
                     {!folded && grp.items.map((r) => (
                       edit === r.id ? (
                         <div key={r.id} className="sched-form">
                           <input className="in" style={{ maxWidth: 76 }} value={ef.target}
-                            placeholder="대상" onChange={(e) => setEf({ ...ef, target: e.target.value })} />
+                            placeholder={tr("대상")} onChange={(e) => setEf({ ...ef, target: e.target.value })} />
                           <input className="in" style={{ maxWidth: 96 }} value={ef.cycle} autoFocus
-                            placeholder="1차" onChange={(e) => setEf({ ...ef, cycle: e.target.value })} />
+                            placeholder={tr("1차")} onChange={(e) => setEf({ ...ef, cycle: e.target.value })} />
                           <input className="in" style={{ maxWidth: 160 }} value={ef.dates}
                             placeholder="26.09.08~10" onChange={(e) => setEf({ ...ef, dates: e.target.value })} />
                           <input className="in" style={{ maxWidth: 104 }} value={ef.dose}
@@ -956,7 +957,7 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
                               cycle: ef.cycle.trim(), dates: ef.dates.trim(), dose: ef.dose.trim(),
                             }, me, `${sc.name} ${ef.cycle} 수정`);
                             setEdit(null);
-                          }}><Check size={14} /> 저장</button>
+                          }}><Check size={14} /> {tr("저장")}</button>
                         </div>
                       ) : (
                         <div key={r.id} className="csched-row">
@@ -967,10 +968,10 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
                           {r.dose && <span className="sched-dose">{r.dose}</span>}
                           {canEdit && (
                             <span className="csched-act">
-                              <button className="iconbtn" title="수정"
+                              <button className="iconbtn" title={tr("수정")}
                                 onClick={() => { setEdit(r.id); setEf({ target: r.target || "", cycle: r.cycle || "", dates: r.dates || "", dose: r.dose || "" }); }}>
                                 <Pencil size={13} /></button>
-                              <button className="iconbtn danger" title="삭제"
+                              <button className="iconbtn danger" title={tr("삭제")}
                                 onClick={() => cycleOps.remove(r.id, me, `${sc.name} ${r.cycle} 삭제`)}><Trash2 size={13} /></button>
                             </span>
                           )}
@@ -982,21 +983,21 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
                     })}
                     {canEdit && (
                       <>
-                        <div className="lib-sub">Cycle 자동 생성</div>
+                        <div className="lib-sub">{tr("Cycle 자동 생성")}</div>
                         <CycleGen sched={sc}
                           countFor={(t) => mine.filter((r) => (r.target || "").trim() === t).length}
                           onCreate={async (rows) => {
                             for (const r of rows) await cycleOps.add({ ...r, sched_id: sc.id }, me, `${sc.name} Cycle 자동 생성`);
                           }} />
-                        <div className="lib-sub">직접 추가</div>
+                        <div className="lib-sub">{tr("직접 추가")}</div>
                       </>
                     )}
 
                     {canEdit && (
                       <div className="sched-form">
-                        <input className="in" style={{ maxWidth: 76 }} placeholder="대상" value={f.target}
+                        <input className="in" style={{ maxWidth: 76 }} placeholder={tr("대상")} value={f.target}
                           onChange={(e) => setF({ ...f, target: e.target.value })} />
-                        <input className="in" style={{ maxWidth: 88 }} placeholder="1차" value={f.cycle}
+                        <input className="in" style={{ maxWidth: 88 }} placeholder={tr("1차")} value={f.cycle}
                           onChange={(e) => setF({ ...f, cycle: e.target.value })} />
                         <input className="in" style={{ maxWidth: 160 }} placeholder="26.09.08~10" value={f.dates}
                           onChange={(e) => setF({ ...f, dates: e.target.value })} />
@@ -1012,13 +1013,13 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
                               status: "예정", sort: n,
                             }, me, `${sc.name} Cycle 추가`);
                             setF({ target: t, cycle: "", dates: "", dose: "", note: "" });
-                          }}><Plus size={14} /> Cycle 추가</button>
+                          }}><Plus size={14} /> {tr("Cycle 추가")}</button>
                       </div>
                     )}
 
                     {canEdit && (
                       <>
-                        <div className="lib-sub">적용 케이지</div>
+                        <div className="lib-sub">{tr("적용 케이지")}</div>
                         {GROUPS.map((g) => {
                           const inTab = cages.filter((c) => c.grp === g.key);
                           if (!inTab.length) return null;
@@ -1055,7 +1056,7 @@ function SchedLibrary({ me, scheds, schedOps, cycles, cycleOps, cages, cageOps, 
             </div>
             );
           })}
-          {canEdit && <button className="sched-add" onClick={addSched}><Plus size={14} /> 새 스케줄</button>}
+          {canEdit && <button className="sched-add" onClick={addSched}><Plus size={14} /> {tr("새 스케줄")}</button>}
         </div>
       </div>
     </div>
@@ -1067,8 +1068,8 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
   const canEdit = useContext(EditCtx);
   const deleteCage = async () => {
     const ok = await confirm({
-      title: "케이지를 삭제할까요?",
-      body: `${cage.label} · 소속 mouse ${mice.length}마리가 함께 삭제됩니다.`,
+      title: tr("케이지를 삭제할까요?"),
+      body: tr("{c} · 소속 mouse {n}마리가 함께 삭제됩니다.", { c: cage.label, n: mice.length }),
     });
     if (ok) await cageOps.remove(cage.id, me, `케이지 ${cage.label}`);
     return ok;
@@ -1114,8 +1115,8 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
 
   const confirmDelete = async (mouse) => {
     const ok = await confirm({
-      title: "Mouse를 삭제할까요?",
-      body: `${cage.label} · ${mouse.label || "이름 없음"}`,
+      title: tr("Mouse를 삭제할까요?"),
+      body: `${cage.label} · ${mouse.label || tr("이름 없음")}`,
     });
     if (ok) await ops.remove(mouse.id, me, `${cage.label} / ${mouse.label}`);
     return ok;
@@ -1213,19 +1214,19 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
       onDragOver={dragCage?.onDragOver} onDrop={dragCage?.onDrop} onDragLeave={dragCage?.onDragLeave}>
       <div className="cage-head">
         {canEdit && (
-          <span className="handle" title="드래그해서 케이지 순서 변경"
+          <span className="handle" title={tr("드래그해서 케이지 순서 변경")}
             draggable onDragStart={dragCage?.onDragStart} onDragEnd={dragCage?.onDragEnd}><GripVertical size={15} /></span>
         )}
-        <span className="ctype" style={{ background: t.color }}>{t.label}</span>
+        <span className="ctype" style={{ background: t.color }}>{tr(t.label)}</span>
         {editCage ? (
           <div className="cage-edit">
             <input className="in" value={cf.label} onChange={(e) => setCf({ ...cf, label: e.target.value })} />
-            <input className="in wide" value={cf.note} onChange={(e) => setCf({ ...cf, note: e.target.value })} placeholder="비고 (CNT Cage 1 등)" />
+            <input className="in wide" value={cf.note} onChange={(e) => setCf({ ...cf, note: e.target.value })} placeholder={tr("비고 (CNT Cage 1 등)")} />
             <select className="in" value={cf.type} onChange={(e) => setCf({ ...cf, type: e.target.value })}>
-              {Object.keys(CAGE_TYPES).map((k) => <option key={k} value={k}>{CAGE_TYPES[k].label}</option>)}
+              {Object.keys(CAGE_TYPES).map((k) => <option key={k} value={k}>{tr(CAGE_TYPES[k].label)}</option>)}
             </select>
-            <select className="in" title="탭 (다른 탭으로 옮기기)" value={cf.grp} onChange={(e) => setCf({ ...cf, grp: e.target.value })}>
-              {GROUPS.map((g) => <option key={g.key} value={g.key}>{g.label} 탭</option>)}
+            <select className="in" title={tr("탭 (다른 탭으로 옮기기)")} value={cf.grp} onChange={(e) => setCf({ ...cf, grp: e.target.value })}>
+              {GROUPS.map((g) => <option key={g.key} value={g.key}>{tr("{g} 탭", { g: g.label })}</option>)}
             </select>
             <button className="btn btn-s" onClick={() => setEditCage(false)}><X size={14} /></button>
             <button className="btn btn-p" onClick={async () => {
@@ -1238,27 +1239,27 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
             <h3 className="cage-title">{cage.label}</h3>
             {cage.note && <span className="cage-note">{cage.note}</span>}
             <span className="cage-counts">
-              ♂{counts.male} · ♀{counts.female}{counts.baby ? " · baby O" : ""} · 총 {counts.total}
+              ♂{counts.male} · ♀{counts.female}{counts.baby ? " · baby O" : ""} · {tr("총")} {counts.total}
               {counts.prep ? ` · Prep ${counts.prep}` : ""}
             </span>
             <span className="cage-status">
               {asTags(cage.tags).map((k) => {
                 const t = tagInfo(k); if (!t) return null;
-                return <span key={k} className="tag-badge" style={{ color: t.color, background: t.bg }}>{t.label}</span>;
+                return <span key={k} className="tag-badge" style={{ color: t.color, background: t.bg }}>{tr(t.label)}</span>;
               })}
-              {cage.done && <span className="done-badge"><CheckCircle2 size={12} /> 완료</span>}
+              {cage.done && <span className="done-badge"><CheckCircle2 size={12} /> {tr("완료")}</span>}
             </span>
             <span className="cage-actions">
               {(canEdit || cage.memo) && (
                 <button className={"iconbtn" + (cage.memo ? " memo-on" : "")}
-                  title={cage.memo ? "케이지 메모" : "케이지 메모 추가"} onClick={() => setMemo({ type: "cage" })}>
+                  title={cage.memo ? tr("케이지 메모") : tr("케이지 메모 추가")} onClick={() => setMemo({ type: "cage" })}>
                   <StickyNote size={14} />
                 </button>
               )}
               {canEdit && (
                 <span className="tagmenu-wrap">
                   <button ref={tagBtnRef} className={"iconbtn" + (asTags(cage.tags).length ? " on" : "")}
-                    title="실험 상태 선택"
+                    title={tr("실험 상태 선택")}
                     onClick={() => {
                       if (tagMenu) return setTagMenu(null);
                       const r = tagBtnRef.current.getBoundingClientRect();
@@ -1272,7 +1273,7 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
                     <>
                       <div className="menu-back" onClick={() => setTagMenu(null)} />
                       <div className="tagmenu fixed" style={{ top: tagMenu.top, left: tagMenu.left }}>
-                        <div className="tagmenu-t">실험 상태</div>
+                        <div className="tagmenu-t">{tr("실험 상태")}</div>
                         {EXP_TAGS.map((t) => {
                           const on = asTags(cage.tags).includes(t.key);
                           return (
@@ -1284,7 +1285,7 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
                                   `케이지 ${cage.label} · ${t.label} ${on ? "해제" : "설정"}`);
                               }}>
                               <span className="tagmenu-dot" style={{ background: t.color }} />
-                              {t.label}
+                              {tr(t.label)}
                               {on && <Check size={14} className="tagmenu-check" />}
                             </button>
                           );
@@ -1294,15 +1295,15 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
                 </span>
               )}
               {canEdit && (
-                <button className="iconbtn" title={cage.done ? "완료 취소" : "실험 완료로 표시"}
+                <button className="iconbtn" title={cage.done ? tr("완료 취소") : tr("실험 완료로 표시")}
                   onClick={() => cageOps.update(cage.id, { done: !cage.done, done_at: cage.done ? null : new Date().toISOString() },
                     me, `케이지 ${cage.label} ${cage.done ? "완료 취소" : "실험 완료"}`)}>
                   {cage.done ? <RotateCcw size={14} /> : <CheckCircle2 size={14} />}
                 </button>
               )}
               {canEdit && <>
-                <button className="iconbtn" title="케이지 수정" onClick={() => setEditCage(true)}><Pencil size={14} /></button>
-                <button className="iconbtn danger" title="케이지 삭제" onClick={deleteCage}><Trash2 size={14} /></button>
+                <button className="iconbtn" title={tr("케이지 수정")} onClick={() => setEditCage(true)}><Pencil size={14} /></button>
+                <button className="iconbtn danger" title={tr("케이지 삭제")} onClick={deleteCage}><Trash2 size={14} /></button>
               </>}
               <button className="iconbtn" onClick={() => setOpen((v) => !v)}>{open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>
             </span>
@@ -1319,7 +1320,7 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
               <th className="c" style={{ width: doseCol ? "12%" : "14%" }}>{cage.g2_label || "G2"}</th>
               <th className="c" style={{ width: doseCol ? "12%" : "14%" }}>{cage.g3_label || "G3"}</th>
               <th className="c">DOB</th>
-              {doseCol && <th className="c" style={{ width: "22%" }}>투여</th>}
+              {doseCol && <th className="c" style={{ width: "22%" }}>{tr("투여")}</th>}
               <th style={{ width: "72px" }}></th>
             </tr>
           </thead>
@@ -1368,7 +1369,7 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
       )}
 
       {open && canEdit && editing !== "new" && (
-        <button className="add-row" onClick={() => setEditing("new")}><Plus size={14} /> Mouse 추가</button>
+        <button className="add-row" onClick={() => setEditing("new")}><Plus size={14} /> {tr("Mouse 추가")}</button>
       )}
 
       {open && schedIdsOf(cage)
@@ -1377,11 +1378,11 @@ function CageCard({ cage, mice, ops, cageOps, me, q, dragCage, doxRows, doxOps, 
         .map((sc) => <CageSched key={sc.id} cage={cage} schedId={sc.id} scheds={scheds} cycles={doxRows} ops={doxOps} me={me} />)}
 
       {memo && (memo.type === "cage" ? (
-        <MemoModal title={`${cage.label} 메모`} sub="케이지" value={cage.memo} canEdit={canEdit}
+        <MemoModal title={`${cage.label} ${tr("메모")}`} sub={tr("케이지")} value={cage.memo} canEdit={canEdit}
           onSave={({ text }) => cageOps.update(cage.id, { memo: text }, me, `케이지 ${cage.label} 메모`)}
           onClose={() => setMemo(null)} />
       ) : (
-        <MemoModal title={`${memo.m.label} 메모`} sub={cage.label} value={memo.m.note}
+        <MemoModal title={`${memo.m.label} ${tr("메모")}`} sub={cage.label} value={memo.m.note}
           weight={memo.m.weight} withWeight canEdit={canEdit}
           onSave={({ text, weight }) => ops.update(memo.m.id, { note: text, weight }, me, `${cage.label} / ${memo.m.label} 메모`)}
           onClose={() => setMemo(null)} />
@@ -1398,15 +1399,15 @@ function BabyAlert({ list, onClose }) {
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal intro" role="dialog" aria-modal="true">
-        <h3 className="modal-title">Genotyping 확인 필요</h3>
-        <p className="modal-body">3주가 지났는데 아직 baby로 표시된 마우스가 있어요</p>
+        <h3 className="modal-title">{tr("Genotyping 확인 필요")}</h3>
+        <p className="modal-body">{tr("3주가 지났는데 아직 baby로 표시된 마우스가 있어요")}</p>
         <ul className="intro-list">
           {list.map((b) => (
-            <li key={b.id}><b>{b.cage}</b> ({b.tab}) - DOB {b.dob} · {b.w.toFixed(1)}주</li>
+            <li key={b.id}><b>{b.cage}</b> ({b.tab}) - DOB {b.dob} · {tr("{n}주", { n: b.w.toFixed(1) })}</li>
           ))}
         </ul>
         <div className="modal-actions">
-          <button className="btn btn-p" style={{ flex: 1 }} onClick={onClose}>확인</button>
+          <button className="btn btn-p" style={{ flex: 1 }} onClick={onClose}>{tr("확인")}</button>
         </div>
       </div>
     </div>
@@ -1427,6 +1428,8 @@ function AppInner() {
   const [chatOpen, setChatOpen] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
   const [intro, setIntro] = useState(() => shouldShowIntro());
+  const [lang, setLangState] = useState(getLang);
+  const changeLang = (v) => { saveLang(v); setLangState(v); };
   const [babyAlertOff, setBabyAlertOff] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10000); return () => clearInterval(t); }, []);
@@ -1442,10 +1445,10 @@ function AppInner() {
   }, [canEdit]);
   const toggleEdit = async () => {
     if (canEdit) { await supabase.auth.signOut(); return; }
-    const pw = await askText({ title: "편집 모드", body: "관리자 비밀번호를 입력하세요.", placeholder: "비밀번호", okText: "확인", password: true });
+    const pw = await askText({ title: tr("편집 모드"), body: tr("관리자 비밀번호를 입력하세요."), placeholder: tr("비밀번호"), okText: tr("확인"), password: true });
     if (!pw) return;
     const { error } = await supabase.auth.signInWithPassword({ email: OWNER_EMAIL, password: pw });
-    if (error) alert("비밀번호가 올바르지 않아요.");
+    if (error) alert(tr("비밀번호가 올바르지 않아요."));
   };
   const [ageUnit, setAgeUnit] = useState(() => {
     const v = (() => { try { return localStorage.getItem(AGE_KEY); } catch { return null; } })();
@@ -1464,7 +1467,7 @@ function AppInner() {
 
 
   if (!hasConfig) {
-    return <div className="cfg"><h1>환경 변수가 필요해요</h1>
+    return <div className="cfg"><h1>{tr("환경 변수가 필요해요")}</h1>
       <pre>{`VITE_SUPABASE_URL=https://xxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
   }
@@ -1492,10 +1495,10 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
 
   const addCage = async () => {
     const label = await askText({
-      title: "새 케이지 추가",
-      body: "케이지 이름을 입력하세요.",
-      placeholder: "예: 15, GL7, IHC-14",
-      okText: "추가",
+      title: tr("새 케이지 추가"),
+      body: tr("케이지 이름을 입력하세요."),
+      placeholder: tr("예: 15, GL7, IHC-14"),
+      okText: tr("추가"),
     });
     if (!label) return;
     // 유전자형 열 이름은 같은 탭의 마지막 케이지를 따라감 (Dox 탭이 비어 있으면 GFAP 탭 것을 사용)
@@ -1519,20 +1522,28 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
             <p className="sub">Mouse Cage & Mouse list (LIVE UPDATE)</p>
           </div>
           <div className="who">
-            <span className="clock" title="현재 시각">
-              {now.toLocaleDateString("ko-KR", { month: "long", day: "numeric" })}
-              {" ("}{now.toLocaleDateString("ko-KR", { weekday: "short" }).replace("요일", "")}{") "}
-              {now.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", hour12: true })}
+            <span className="clock" title={tr("현재 시각")}>
+              {now.toLocaleDateString(LOCALE[lang], { month: "long", day: "numeric" })}
+              {" ("}{weekdayShort(now.getDay())}{") "}
+              {now.toLocaleTimeString(LOCALE[lang], { hour: "numeric", minute: "2-digit", hour12: true })}
             </span>
             <span className={"presence" + (people.length ? "" : " off")}
-              title={people.length ? people.map((p) => p.name + (p.editor ? " (편집 중)" : "")).join(", ") : "실시간 연결 중"}>
+              title={people.length ? people.map((p) => p.name + (p.editor ? ` (${tr("편집 중")})` : "")).join(", ") : tr("실시간 연결 중")}>
               <span className="dot-live" /> <Users size={13} />
-              {people.length ? `${people.length}명 접속` : "연결 중"}
+              {people.length ? tr("{n}명 접속", { n: people.length }) : tr("연결 중")}
             </span>
+            <label className="lang-sel" title="Language">
+              <Globe size={13} />
+              <select value={lang} onChange={(e) => changeLang(e.target.value)}>
+                <option value="ko">한국어</option>
+                <option value="en">English</option>
+                <option value="zh">中文</option>
+              </select>
+            </label>
             <button className={"btn " + (canEdit ? "btn-p" : "btn-s")} onClick={toggleEdit}>
-              {canEdit ? <><Unlock size={14} /> 편집 중</> : <><Lock size={14} /> 편집</>}
+              {canEdit ? <><Unlock size={14} /> {tr("편집 중")}</> : <><Lock size={14} /> {tr("편집")}</>}
             </button>
-            <button className="btn btn-s" onClick={() => setShowLog((v) => !v)}><ListTodo size={14} /> 주간 현황</button>
+            <button className="btn btn-s" onClick={() => setShowLog((v) => !v)}><ListTodo size={14} /> {tr("주간 현황")}</button>
           </div>
         </div>
       </header>
@@ -1562,7 +1573,7 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
           <div className="search">
             <Search size={15} />
             <input className="in" value={q} onChange={(e) => setQ(e.target.value)}
-              placeholder="Mouse · 유전자형 · DOB 검색 (예: HM, IHC-x)" />
+              placeholder={tr("Mouse · 유전자형 · DOB 검색 (예: HM, IHC-x)")} />
             {q && <button className="iconbtn" onClick={() => setQ("")}><X size={14} /></button>}
           </div>
           <button className="tool-icon" data-tip="Treatment Schedule"
@@ -1570,26 +1581,26 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
             <CalendarDays size={17} />
           </button>
           <span className="stat">
-            케이지 {gCages.length} · Mouse {totalMice}
+            {tr("케이지")} {gCages.length} · Mouse {totalMice}
             {EXP_TAGS.map((t) => {
               const n = gCages.filter((c) => asTags(c.tags).includes(t.key)).length;
-              return n ? ` · ${t.label} ${n}` : "";
+              return n ? ` · ${tr(t.label)} ${n}` : "";
             }).join("")}
-            {doneCages.length > 0 && ` · 완료 ${doneCages.length}`}
+            {doneCages.length > 0 && ` · ${tr("완료")} ${doneCages.length}`}
           </span>
-          {canEdit && <button className="btn btn-p" onClick={addCage}><Plus size={15} /> 케이지 추가</button>}
+          {canEdit && <button className="btn btn-p" onClick={addCage}><Plus size={15} /> {tr("케이지 추가")}</button>}
         </div>
 
 
 
-        {cageOps.loading ? <p className="muted">불러오는 중…</p> :
-          gCages.length === 0 ? <p className="muted">케이지가 없어요.</p> :
+        {cageOps.loading ? <p className="muted">{tr("불러오는 중…")}</p> :
+          gCages.length === 0 ? <p className="muted">{tr("케이지가 없어요.")}</p> :
             (q && !gCages.some((c) => (byCage[c.id] || []).some((m) =>
               [m.label, m.g1, m.g2, m.g3, m.dob, m.note].join(" ").toLowerCase().includes(q.toLowerCase())))) ? (
               <div className="empty">
-                <p className="empty-t">‘{q}’ 검색 결과가 없어요</p>
-                <p className="muted">ex. HM, DOB 등을 검색하세요</p>
-                <button className="btn btn-s" style={{ marginTop: 12 }} onClick={() => setQ("")}>검색 지우기</button>
+                <p className="empty-t">{tr("‘{q}’ 검색 결과가 없어요", { q })}</p>
+                <p className="muted">{tr("ex. HM, DOB 등을 검색하세요")}</p>
+                <button className="btn btn-s" style={{ marginTop: 12 }} onClick={() => setQ("")}>{tr("검색 지우기")}</button>
               </div>
             ) :
             gCages.map((c, i) => (
@@ -1624,7 +1635,7 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
         {doneCages.length > 0 && !q && (
           <div className="done-section">
             <button className="collapse-bar" onClick={() => setShowDone((v) => !v)}>
-              {showDone ? <ChevronUp size={16} /> : <ChevronDown size={16} />} 완료된 실험 {doneCages.length}건 {showDone ? "숨기기" : "보기"}
+              {showDone ? <ChevronUp size={16} /> : <ChevronDown size={16} />} {tr("완료된 실험 {n}건", { n: doneCages.length })} {showDone ? tr("숨기기") : tr("보기")}
             </button>
             {showDone && doneCages.map((c) => (
               <CageCard key={c.id} cage={c} mice={byCage[c.id] || []} ops={ops} cageOps={cageOps} me={me} q={q} doxRows={doxRows} doxOps={doxOps} scheds={scheds} doseCol={tabDoseCol} />
@@ -1634,7 +1645,7 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
       </main>
 
       <footer className="foot"><div className="wrap">
-       마우스 관리 현황 웹사이트 made by DY
+       {tr("마우스 관리 현황 웹사이트 made by DY")}
       </div></footer>
       {schedOpen && (
         <SchedLibrary me={me} scheds={scheds} schedOps={schedOps} cycles={doxRows}
@@ -1646,7 +1657,7 @@ VITE_SUPABASE_ANON_KEY=eyJ...`}</pre></div>;
       )}
       {chatOpen
         ? <ChatPanel onClose={() => setChatOpen(false)} askName={askText} />
-        : <button className="chat-fab" title="참여자 대화" onClick={() => setChatOpen(true)}>
+        : <button className="chat-fab" title={tr("참여자 대화")} onClick={() => setChatOpen(true)}>
             <MessageCircle size={22} />
           </button>}
     </div>

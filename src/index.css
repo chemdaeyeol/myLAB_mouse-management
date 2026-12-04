@@ -25,6 +25,8 @@ body{margin:0;background:var(--page);color:var(--t1);font-family:var(--font);
 .top h1{margin:0;font-size:34px;font-weight:700;letter-spacing:-.028em;color:var(--t1)}
 .top .sub{margin:8px 0 0;font-size:15px;color:var(--t2)}
 .who{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lang-sel{display:inline-flex;align-items:center;gap:4px;padding:7px 8px 7px 12px;border:1px solid var(--sep);border-radius:980px;background:var(--surface);color:var(--t2);cursor:pointer}
+.lang-sel select{border:none;background:transparent;font:inherit;font-size:14px;color:var(--t1);cursor:pointer;outline:none;padding:0 4px}
 .me{font-size:13px;font-weight:600;color:var(--t1);background:var(--bg);
   border:1px solid var(--sep-soft);padding:7px 14px;border-radius:980px}
 .me.muted{color:var(--t2);font-weight:400}
